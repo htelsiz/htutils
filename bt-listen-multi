@@ -1,0 +1,47 @@
+#!/bin/bash
+# bt-listen-multi — Start multiple RFCOMM listeners
+# Spawns listeners on channels 1-N in the background.
+#
+# Usage: bt-listen-multi [num_channels]
+#   num_channels: Number of channels to listen on (default: 3)
+#
+# Examples:
+#   bt-listen-multi       # Listen on channels 1, 2, 3
+#   bt-listen-multi 5     # Listen on channels 1-5
+
+set -e
+
+NUM_CHANNELS="${1:-3}"
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Re-running with sudo..."
+    exec sudo "$0" "$@"
+fi
+
+cleanup() {
+    echo ""
+    echo "Stopping all listeners..."
+    pkill -P $$ 2>/dev/null || true
+    rfcomm release all 2>/dev/null || true
+    echo "Done."
+    exit 0
+}
+
+trap cleanup SIGINT SIGTERM
+
+echo "Starting $NUM_CHANNELS RFCOMM listeners..."
+echo ""
+
+PIDS=()
+for ch in $(seq 1 "$NUM_CHANNELS"); do
+    echo "  Channel $ch → /dev/rfcomm$ch"
+    rfcomm watch /dev/rfcomm"$ch" "$ch" /sbin/getty -L 115200 rfcomm"$ch" vt100 &
+    PIDS+=($!)
+done
+
+echo ""
+echo "All listeners started. Press Ctrl+C to stop all."
+echo ""
+
+# Wait for any child to exit
+wait "${PIDS[@]}"

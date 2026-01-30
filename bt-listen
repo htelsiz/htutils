@@ -1,0 +1,33 @@
+#!/bin/bash
+# bt-listen — Start an RFCOMM listener on Linux
+# Accepts incoming Bluetooth serial connections and spawns a shell.
+#
+# Usage: bt-listen [channel] [device_num]
+#   channel:    RFCOMM channel to listen on (default: 1)
+#   device_num: /dev/rfcomm device number (default: same as channel)
+#
+# Examples:
+#   bt-listen           # Listen on channel 1, /dev/rfcomm1
+#   bt-listen 2         # Listen on channel 2, /dev/rfcomm2
+#   bt-listen 3 0       # Listen on channel 3, /dev/rfcomm0
+
+set -e
+
+CHANNEL="${1:-1}"
+DEVICE="${2:-$CHANNEL}"
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Re-running with sudo..."
+    exec sudo "$0" "$@"
+fi
+
+echo "Starting RFCOMM listener:"
+echo "  Device:  /dev/rfcomm$DEVICE"
+echo "  Channel: $CHANNEL"
+echo ""
+echo "Waiting for incoming connections..."
+echo "Press Ctrl+C to stop."
+echo ""
+
+# Use watch mode for auto-reconnect after disconnect
+rfcomm watch /dev/rfcomm"$DEVICE" "$CHANNEL" /sbin/getty -L 115200 rfcomm"$DEVICE" vt100
